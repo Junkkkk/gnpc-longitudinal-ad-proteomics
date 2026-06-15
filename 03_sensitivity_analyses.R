@@ -1,15 +1,8 @@
 #!/usr/bin/env Rscript
-# FAST single-driver sensitivity suite -- loads data ONCE, runs every spec
-# sequentially using ALL cores per spec (mclapply over 7,362 aptamers).
-# base = CORRECTED true-baseline (8,730) + SITE-ADJUSTED (contributor fixed).
-#   primary  : prot ~ baseline_dx*time + sex + baseline_age + contributor_code_meta + PC1..5 + (1|person)
-#   nosite   : same minus contributor (under-adjustment comparator)
-#   cdr_only : measured baseline CDR only (CN=0/AD>=1), site-adjusted
-#   site_cn_ad: sites with both CN and AD, site-adjusted
-#   apoe_e4  : + APOE e4 carrier, site-adjusted
-#   loso_<S> : drop site S, site-adjusted (one per site)
-#   robust   : cluster-robust SE (marginal OLS, person clusters) on primary signature
-# Outputs in OUT/: lmm_<tag>.csv, signature_<tag>.csv, robust_signature.csv, SENSITIVITY_SUMMARY.csv
+# Sensitivity suite: refits the discovery model under each specification and writes
+# per-spec signatures. Specs: primary (site-adjusted), nosite, cdr_only (measured
+# baseline CDR), site_cn_ad, apoe_e4, loso_<site>, robust.
+# Outputs in OUT/: lmm_<tag>.csv, signature_<tag>.csv, SENSITIVITY_SUMMARY.csv
 suppressMessages({library(data.table); library(lme4); library(lmerTest); library(dplyr); library(parallel)})
 args <- commandArgs(trailingOnly=TRUE)
 getarg <- function(k,d=NA){ x<-grep(paste0('^--',k,'='),args,value=TRUE); if(length(x)) sub(paste0('^--',k,'='),'',x) else d }

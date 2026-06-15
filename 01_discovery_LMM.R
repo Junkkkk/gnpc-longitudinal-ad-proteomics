@@ -1,10 +1,6 @@
-# install.packages('lme4')
-# install.packages('patchwork')
-
 library(dplyr)
 library(lme4)
 library(lmerTest)
-# (ggrepel / ggplot2 / patchwork are not needed for the discovery LMM; removed)
 
 # setwd to the project root that contains ./data/ (edit as needed)
 # setwd('.')
@@ -24,15 +20,7 @@ m <- m %>%
 
 merged=cbind(m,p[,protein_cols],pca)
 
-# ---- CORRECTED baseline definition (D20) -----------------------------------
-# baseline_dx is each person's diagnosis at their TRUE first visit, computed on
-# ALL visits BEFORE any diagnosis filter; only people who were control or AD at
-# that true baseline are then retained (all of their visits are kept for the
-# longitudinal model). The earlier version filtered to AD/control rows first and
-# then took the earliest remaining visit as baseline, which mis-assigned baseline
-# for people whose true first visit was MCI and inflated the cohort to 8,841
-# (yielding 46). The corrected true-baseline cohort is 8,730 participants /
-# 10,938 samples and yields the 30-aptamer signature.
+# baseline_dx = diagnosis at each person's true first visit (before restricting to control/AD).
 merged <- merged %>%
   group_by(person_id) %>%
   mutate(
@@ -47,10 +35,7 @@ merged$baseline_dx_factor <- factor(
   levels = c("control", "ad")
 )
 
-# ---- APOE block (for the APOE e4-adjusted sensitivity = Supplementary Table ST2) ----
-# Reads GeneticsV1 and adds apoe_e4_carrier to build `mergedd`. Adjust GENETICS_PATH
-# to wherever GeneticsV1_anonymized.csv lives on this server (it is a RAW file, not a
-# scripts-1/2 output; on this server it is typically under ./raw_data/).
+# APOE e4-adjusted sensitivity: add apoe_e4_carrier from the genotype file (GENETICS_PATH).
 GENETICS_PATH <- './data/GeneticsV1_anonymized.csv'  # path to APOE genotype file (controlled access)
 
 apoe=read.csv(GENETICS_PATH)
@@ -139,11 +124,7 @@ run_lmm_time_dx <- function(data, protein_cols, output_file, dx_var = "baseline_
   }
   close(pb)
 
-  # ---- per-term BH FDR (each model term is its own testing family) ----------
-  # CHANGED: FDR is now computed WITHIN each term (group_by(term)) instead of
-  # pooled across all term rows. The baseline-AD main effect and the AD-by-time
-  # interaction are distinct hypothesis families with different signal densities,
-  # so per-term control is required; this is the FDR used for the signature.
+  # Per-term BH FDR (baseline main effect and AD-by-time interaction are separate families).
   results <- dplyr::bind_rows(out_list) %>%
     group_by(term) %>%
     mutate(
@@ -236,14 +217,14 @@ run_lmm_time_dx_apoe <- function(data, protein_cols, output_file, dx_var = "base
 }
 
 
-## ST1 — main longitudinal LMM (no APOE)  ->  lmm_baseline_dx_interaction_ad.csv
+## Main longitudinal LMM (no APOE)
 results<-run_lmm_time_dx(
   data=merged,
   protein_cols=protein_cols,
   output_file='./results/lmm_baseline_dx_interaction_ad.csv',
   dx_var = "baseline_dx_factor")
 
-## ST2 — APOE e4-adjusted sensitivity  ->  lmm_baseline_dx_interaction_ad_apoe4.csv
+## APOE e4-adjusted sensitivity
 results_apoe<-run_lmm_time_dx_apoe(
   data=mergedd,
   protein_cols=protein_cols,
@@ -251,15 +232,8 @@ results_apoe<-run_lmm_time_dx_apoe(
   dx_var = "baseline_dx_factor")
 
 
-# ============================================================================
-# Derive the longitudinal discovery signature (Q1/Q3 dual-significant)
-# An aptamer enters the signature only if BOTH the baseline AD main effect and
-# the AD-by-time interaction pass per-term FDR < 0.05 with CONCORDANT signs:
-#   Q1 = beta_main > 0 & beta_int > 0  (higher in AD, rising over time)
-#   Q3 = beta_main < 0 & beta_int < 0  (lower  in AD, declining over time)
-# TFF3.SL006119.1 (redundant secondary aptamer of TFF3) is dropped to keep a
-# 1:1 gene-aptamer signature. Expected: 30 aptamers (11 Q1 + 19 Q3).
-# ============================================================================
+# Discovery signature: aptamers passing per-term FDR < 0.05 on both terms with
+# concordant signs (Q1: both > 0; Q3: both < 0); redundant TFF3.SL006119.1 dropped.
 TERM_MAIN <- "baseline_dx_factorad"
 TERM_INT  <- "baseline_dx_factorad:time_years"
 
