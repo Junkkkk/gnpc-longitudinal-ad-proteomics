@@ -1,0 +1,11 @@
+# never commit data or outputs
+data/
+results/
+out/
+*.csv
+*.tsv
+*.parquet
+*.xlsx
+.Rhistory
+__pycache__/
+.DS_Store
